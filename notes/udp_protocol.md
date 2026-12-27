@@ -1,6 +1,6 @@
 # UDP Media Packet Format (Symbian S60v3/v5)
 
-Header: 16 bytes, big-endian (`!BBHIIH` or equivalent):
+Header: 14 bytes, big-endian (`!BBHIIH` or equivalent):
 - `magic` (1B): `0x53` ('S')
 - `version` (1B): `0x01`
 - `flags` (2B): bit 0 = keyframe, bit 1 = end-of-frame
