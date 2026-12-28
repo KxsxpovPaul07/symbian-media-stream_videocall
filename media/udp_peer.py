@@ -43,7 +43,7 @@ def recv_loop(
     rx.bind((bind_host, bind_port))
     rx.settimeout(timeout)
 
-    chunks: dict[int, bytes] = {}
+    buffers: dict[int, dict[int, bytes]] = {}
     frames = 0
     started = time.monotonic()
 
@@ -55,22 +55,34 @@ def recv_loop(
             except socket.timeout:
                 print("[.] Timeout, stopping receiver")
                 break
-            stream_id, seq, flags, payload = unpack_packet(data)
-            chunks[seq] = payload
+            try:
+                stream_id, seq, flags, payload = unpack_packet(data)
+            except ValueError as exc:
+                print(f"[!] Bad packet from {addr}: {exc}")
+                continue
+
+            stream_chunks = buffers.setdefault(stream_id, {})
+            stream_chunks[seq] = payload
             if flags & FLAG_EOF:
-                frame = b"".join(chunks[k] for k in sorted(chunks))
+                parts_cnt = len(stream_chunks)
+                frame = b"".join(stream_chunks[k] for k in sorted(stream_chunks))
+                stream_chunks.clear()
                 frames += 1
                 dt = time.monotonic() - started
-                msg = f"[+] Frame #{frames} from {addr}: {len(frame)}B, parts={len(chunks)}, t={dt:.2f}s"
+                msg = (
+                    f"[+] Frame #{frames} from {addr}: "
+                    f"{len(frame)}B, stream={stream_id}, parts={parts_cnt}, t={dt:.2f}s"
+                )
                 if out_path is not None:
-                    target = out_path if frames == 1 else out_path.with_name(
-                        f"{out_path.stem}_{frames}{out_path.suffix}"
+                    target = (
+                        out_path
+                        if frames == 1
+                        else out_path.with_name(f"{out_path.stem}_{frames}{out_path.suffix}")
                     )
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_bytes(frame)
                     msg += f" -> saved {target}"
                 print(msg)
-                chunks.clear()
     finally:
         rx.close()
 

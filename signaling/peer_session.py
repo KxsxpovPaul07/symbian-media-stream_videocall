@@ -71,10 +71,16 @@ async def run_session(args: argparse.Namespace) -> None:
 
         if target_peer is None and args.role == "sender":
             while target_peer is None:
-                line = await asyncio.wait_for(reader.readline(), timeout=args.wait_peer)
+                try:
+                    line = await asyncio.wait_for(reader.readline(), timeout=args.wait_peer)
+                except (asyncio.TimeoutError, ConnectionResetError, OSError):
+                    break
                 if not line:
                     break
-                msg = json.loads(line.decode("utf-8"))
+                try:
+                    msg = json.loads(line.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    continue
                 print(f"[{args.peer_id}] sig <- {msg}")
                 if msg.get("type") == "peer_joined":
                     target_peer = {
@@ -109,7 +115,10 @@ async def run_session(args: argparse.Namespace) -> None:
         stop_event.set()
         rx_thread.join(timeout=1.5)
         writer.close()
-        await writer.wait_closed()
+        try:
+            await writer.wait_closed()
+        except (ConnectionResetError, BrokenPipeError, OSError):
+            pass
         time.sleep(0.1)
 
 
