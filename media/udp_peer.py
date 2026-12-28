@@ -1,3 +1,7 @@
+try:
+    from .frame_meta import META_SIZE, unwrap_frame, wrap_frame
+except ImportError:
+    from frame_meta import META_SIZE, unwrap_frame, wrap_frame
 import argparse
 import socket
 import time
@@ -69,9 +73,19 @@ def recv_loop(
                 stream_chunks.clear()
                 frames += 1
                 dt = time.monotonic() - started
+                meta_tag = "raw"
+                out_payload = frame
+                if len(frame) >= META_SIZE:
+                    try:
+                        fid, pts_ms, payload_body = unwrap_frame(frame)
+                        meta_tag = f"fid={fid},pts={pts_ms}ms"
+                        out_payload = payload_body
+                    except ValueError:
+                        meta_tag = "raw"
                 msg = (
                     f"[+] Frame #{frames} from {addr}: "
-                    f"{len(frame)}B, stream={stream_id}, parts={parts_cnt}, t={dt:.2f}s"
+                    f"{len(out_payload)}B, stream={stream_id}, parts={parts_cnt}, "
+                    f"{meta_tag}, t={dt:.2f}s"
                 )
                 if out_path is not None:
                     target = (
@@ -80,7 +94,7 @@ def recv_loop(
                         else out_path.with_name(f"{out_path.stem}_{frames}{out_path.suffix}")
                     )
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(frame)
+                    target.write_bytes(out_payload)
                     msg += f" -> saved {target}"
                 print(msg)
     finally:
