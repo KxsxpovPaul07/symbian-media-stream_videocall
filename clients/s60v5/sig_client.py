@@ -41,13 +41,17 @@ class SignalingClient(object):
     def recv_json(self):
         if self.sock is None:
             raise RuntimeError("not connected")
+        max_buf = 65536
         while "\n" not in self._buf:
             chunk = self.sock.recv(1024)
             if not chunk:
                 return None
             if isinstance(chunk, bytes):
-                chunk = chunk.decode("utf-8")
+                chunk = chunk.decode("utf-8", "replace")
             self._buf += chunk
+            if len(self._buf) > max_buf:
+                self._buf = self._buf[-max_buf:]
+                raise ValueError("signaling buffer overflow")
         line, self._buf = self._buf.split("\n", 1)
         line = line.strip()
         if not line:

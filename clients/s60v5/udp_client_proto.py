@@ -51,7 +51,7 @@ def send_udp_frame(host, port, frame_bytes, stream_id=STREAM_VIDEO, seq_base=0):
         chunks = [
             frame_bytes[i : i + MAX_PAYLOAD]
             for i in range(0, len(frame_bytes), MAX_PAYLOAD)
-        ] or [""]
+        ] or [b""]
         for idx, part in enumerate(chunks):
             flags = 0
             if idx == 0:
