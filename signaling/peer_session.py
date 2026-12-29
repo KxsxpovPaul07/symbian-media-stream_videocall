@@ -12,6 +12,11 @@ sys.path.insert(0, str(ROOT / "media"))
 
 from udp_packet import FLAG_EOF, unpack_packet  # noqa: E402
 from udp_peer import send_frame  # noqa: E402
+try:
+    from media.frame_meta import wrap_frame
+except ImportError:
+    from frame_meta import wrap_frame
+
 
 
 def udp_receiver_thread(bind_host: str, bind_port: int, stop_event: threading.Event, peer_id: str) -> None:
@@ -96,9 +101,12 @@ async def run_session(args: argparse.Namespace) -> None:
             tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             seq = 0
             try:
+                t0 = time.monotonic()
                 for i in range(args.count):
                     frame = bytes(((i + k) % 251 for k in range(args.size)))
-                    sent = send_frame(tx, target_peer["ip"], int(target_peer["udp_port"]), frame, seq_base=seq)
+                    pts_ms = int((time.monotonic() - t0) * 1000)
+                framed_payload = wrap_frame(i + 1, pts_ms, frame)
+                sent = send_frame(tx, target_peer["ip"], int(target_peer["udp_port"]), framed_payload, seq_base=seq)
                     seq += sent
                     print(
                         f"[{args.peer_id}] TX frame {i + 1}/{args.count} -> "
