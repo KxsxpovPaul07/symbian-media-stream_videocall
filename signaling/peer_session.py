@@ -105,8 +105,8 @@ async def run_session(args: argparse.Namespace) -> None:
                 for i in range(args.count):
                     frame = bytes(((i + k) % 251 for k in range(args.size)))
                     pts_ms = int((time.monotonic() - t0) * 1000)
-                framed_payload = wrap_frame(i + 1, pts_ms, frame)
-                sent = send_frame(tx, target_peer["ip"], int(target_peer["udp_port"]), framed_payload, seq_base=seq)
+                    framed_payload = wrap_frame(i + 1, pts_ms, frame)
+                    sent = send_frame(tx, target_peer["ip"], int(target_peer["udp_port"]), framed_payload, seq_base=seq)
                     seq += sent
                     print(
                         f"[{args.peer_id}] TX frame {i + 1}/{args.count} -> "
