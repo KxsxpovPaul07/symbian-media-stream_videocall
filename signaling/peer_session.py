@@ -13,9 +13,9 @@ sys.path.insert(0, str(ROOT / "media"))
 from udp_packet import FLAG_EOF, unpack_packet  # noqa: E402
 from udp_peer import send_frame  # noqa: E402
 try:
-    from media.frame_meta import wrap_frame
+    from media.frame_meta import unwrap_frame, wrap_frame
 except ImportError:
-    from frame_meta import wrap_frame
+    from frame_meta import unwrap_frame, wrap_frame
 
 
 
@@ -38,7 +38,14 @@ def udp_receiver_thread(bind_host: str, bind_port: int, stop_event: threading.Ev
             if flags & FLAG_EOF:
                 frame = b"".join(chunks[k] for k in sorted(chunks))
                 frames += 1
-                print(f"[{peer_id}] RX frame #{frames} from {addr}: {len(frame)}B, stream={stream_id}, parts={len(chunks)}")
+                meta_tag = "raw"
+                payload_body = frame
+                try:
+                    fid, pts_ms, payload_body = unwrap_frame(frame)
+                    meta_tag = f"fid={fid},pts={pts_ms}ms"
+                except ValueError:
+                    pass
+                print(f"[{peer_id}] RX frame #{frames} from {addr}: {len(payload_body)}B ({meta_tag}), stream={stream_id}, parts={len(chunks)}")
                 chunks.clear()
     finally:
         rx.close()
