@@ -48,6 +48,7 @@ def recv_loop(
     rx.settimeout(timeout)
 
     buffers: dict[int, dict[int, bytes]] = {}
+    frame_starts: dict[int, int] = {}
     frames = 0
     started = time.monotonic()
 
@@ -66,10 +67,19 @@ def recv_loop(
                 continue
 
             stream_chunks = buffers.setdefault(stream_id, {})
+            if flags & FLAG_KEYFRAME:
+                frame_starts[stream_id] = seq
+                stream_chunks.clear()
             stream_chunks[seq] = payload
             if flags & FLAG_EOF:
-                parts_cnt = len(stream_chunks)
-                frame = b"".join(stream_chunks[k] for k in sorted(stream_chunks))
+                start_seq = frame_starts.get(stream_id, seq)
+                ordered = sorted(
+                    (packet_seq, packet_payload)
+                    for packet_seq, packet_payload in stream_chunks.items()
+                    if packet_seq >= start_seq
+                )
+                parts_cnt = len(ordered)
+                frame = b"".join(packet_payload for _, packet_payload in ordered)
                 stream_chunks.clear()
                 frames += 1
                 dt = time.monotonic() - started

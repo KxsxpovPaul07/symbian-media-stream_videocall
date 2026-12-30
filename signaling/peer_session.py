@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "media"))
 
-from udp_packet import FLAG_EOF, unpack_packet  # noqa: E402
+from udp_packet import FLAG_EOF, FLAG_KEYFRAME, unpack_packet  # noqa: E402
 from udp_peer import send_frame  # noqa: E402
 try:
     from media.frame_meta import unwrap_frame, wrap_frame
@@ -25,6 +25,7 @@ def udp_receiver_thread(bind_host: str, bind_port: int, stop_event: threading.Ev
     rx.settimeout(0.5)
 
     chunks: dict[int, bytes] = {}
+    frame_start: int | None = None
     frames = 0
     print(f"[{peer_id}] UDP rx listening on {bind_host}:{bind_port}")
     try:
@@ -34,9 +35,17 @@ def udp_receiver_thread(bind_host: str, bind_port: int, stop_event: threading.Ev
             except socket.timeout:
                 continue
             stream_id, seq, flags, payload = unpack_packet(data)
+            if flags & FLAG_KEYFRAME:
+                chunks.clear()
+                frame_start = seq
             chunks[seq] = payload
             if flags & FLAG_EOF:
-                frame = b"".join(chunks[k] for k in sorted(chunks))
+                ordered = (
+                    chunks[k]
+                    for k in sorted(chunks)
+                    if frame_start is None or k >= frame_start
+                )
+                frame = b"".join(ordered)
                 frames += 1
                 meta_tag = "raw"
                 payload_body = frame
