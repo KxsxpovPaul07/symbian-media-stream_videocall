@@ -12,7 +12,7 @@ Protocol prototype and test implementation for peer discovery and UDP media tran
 - `media/av_sync.py`: lightweight A/V drift handling
 - `clients/s60v5/sig_client.py`: minimal blocking TCP signaling client for PyS60
 - `clients/s60v5/udp_client_proto.py`: S60v5-compatible packet framing
-- `clients/s60v5/video_call_app.py`: PyS60 call UI with camera and UDP preview
+- `clients/s60v5/video_call_app.py`: Python 2.5/PyS60 signaling login smoke test
 
 ## Run the signaling server
 
@@ -75,4 +75,6 @@ UDP media uses the packet format documented in `notes/udp_protocol.md`.
 
 ## Symbian scope
 
-The repository targets PyS60 compatibility, not a binary `.sis` package. A real Symbian C++ application requires the Symbian/S60 SDK, toolchain, media capture APIs, and device certificates. This prototype provides the transport and signaling foundation, but it does not claim camera, microphone, codec, NAT traversal, or end-to-end call encryption support.
+The first phone milestone is signaling only: the PyS60 client logs in and displays `Logged in!`. It intentionally does not yet access the camera or microphone. Run it on a phone with PyS60 installed and a reachable signaling server; the default signaling TCP port is `8443`.
+
+This repository does not currently contain `clients/cpp` or a Symbian C++ SDK build project. A native `.sisx` build requires the Symbian/S60 SDK, toolchain, project files, and device certificates. Neither the PyS60 client nor the transport prototype has been verified on a physical phone. Video, audio, codecs, NAT traversal, and end-to-end call encryption remain future work.
